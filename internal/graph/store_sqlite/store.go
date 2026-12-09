@@ -837,10 +837,18 @@ const (
 	// roughly 75%.
 	sqliteMaxOpenConns = 4
 	sqliteMaxIdleConns = 1
+	sqliteMinOpenConns = 2
 )
 
 func configureConnectionPool(db *sql.DB) {
 	maxOpen := runtime.NumCPU()
+	// At least two readers: resolver passes iterate a query (holding one
+	// reader) and call GetNode per row (needing a second). With one CPU the
+	// pool had a single connection and the direct (non-shadow) index path
+	// stalled forever waiting for the connection its own iterator held.
+	if maxOpen < sqliteMinOpenConns {
+		maxOpen = sqliteMinOpenConns
+	}
 	if maxOpen > sqliteMaxOpenConns {
 		maxOpen = sqliteMaxOpenConns
 	}
