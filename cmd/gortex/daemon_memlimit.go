@@ -282,6 +282,13 @@ func applyStandingGCPercent(logger *zap.Logger) {
 		}
 	}
 	debug.SetGCPercent(pct)
+	// With the lower GC pace there is less idle heap, so the library default
+	// (128 MiB) would never fire after an index. Lower it for the daemon only,
+	// through the existing env knob, so the mcp package defaults and tests
+	// are unchanged. An explicit setting wins.
+	if os.Getenv("GORTEX_DAEMON_MEMRELEASE_MIN_MB") == "" {
+		_ = os.Setenv("GORTEX_DAEMON_MEMRELEASE_MIN_MB", "4")
+	}
 	if logger != nil {
 		logger.Info("daemon: standing GC percent applied", zap.Int("percent", pct))
 	}

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	defaultIdleReleaseMinBytes = 4 << 20
+	defaultIdleReleaseMinBytes = 128 << 20
 	defaultIdleReleaseDelay    = 100 * time.Millisecond
 	defaultIdleReleaseQuiet    = 3 * time.Second
 	minimumIdleReleaseQuiet    = 2 * time.Second
