@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/zzet/gortex/internal/graph"
+	"github.com/zzet/gortex/internal/platform"
 )
 
 // defaultShadowMaxFileCount caps the file count above which IndexCtx
@@ -48,8 +49,18 @@ func shadowMaxFileCount() int {
 			return n
 		}
 	}
+	// Small hosts (under 4 GiB): the in-memory shadow of even a mid-size repo
+	// is the cold-index peak owner, so index repos above lowRAMShadowMaxFiles
+	// straight into the store. The result is slower (about 3 min for 1200
+	// files) and uses roughly 40% less peak memory. Set
+	// GORTEX_SHADOW_MAX_FILES to override.
+	if hm := platform.HostPhysicalMemoryBytes(); hm > 0 && hm < 4<<30 {
+		return lowRAMShadowMaxFiles
+	}
 	return defaultShadowMaxFileCount
 }
+
+const lowRAMShadowMaxFiles = 200
 
 // defaultShadowMaxBytes caps the total raw input bytes above which the
 // in-memory shadow swap is refused even when the file count is under
