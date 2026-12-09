@@ -867,6 +867,13 @@ func (p *Provider) enrichRepoContext(ctx context.Context, g graph.Store, repoPre
 	}
 	// absRoot stays the relativization base for every graph path below; only
 	// the directory go/packages runs in follows the module.
+	// Return the parse-phase heap to the OS before the compiler/go list
+	// subprocesses and the type-check load start; the daemon is idle here
+	// but would otherwise keep its parse peak resident next to them.
+	// GORTEX_GOTYPES_PRELOAD_RELEASE=0 disables.
+	if os.Getenv("GORTEX_GOTYPES_PRELOAD_RELEASE") != "0" {
+		debug.FreeOSMemory()
+	}
 	loadAttempted = true
 	var (
 		program compilerProgram
