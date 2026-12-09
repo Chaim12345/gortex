@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/zzet/gortex/internal/platform"
 )
 
 // modernc applies every _pragma entry when each physical connection opens.
@@ -35,14 +37,24 @@ const defaultSQLiteMmapBytes = 67108864
 // Read once per store open via the DSN builders, so every physical
 // connection — writer, each reader, and the bulk connection drawn from the
 // writer pool — carries the same window.
+// defaultMmapForHost disables the mmap window on hosts under 4 GiB RAM. The
+// window is mostly resident after an index (about 65 MiB of RSS) and the
+// page cache already serves the same reads.
+func defaultMmapForHost() int64 {
+	if hm := platform.HostPhysicalMemoryBytes(); hm > 0 && hm < 4<<30 {
+		return 0
+	}
+	return defaultSQLiteMmapBytes
+}
+
 func sqliteMmapBytes() int64 {
 	raw := strings.TrimSpace(os.Getenv("GORTEX_SQLITE_MMAP_MB"))
 	if raw == "" {
-		return defaultSQLiteMmapBytes
+		return defaultMmapForHost()
 	}
 	mb, err := strconv.Atoi(raw)
 	if err != nil || mb < 0 {
-		return defaultSQLiteMmapBytes
+		return defaultMmapForHost()
 	}
 	// Saturate absurd requests at 4 TiB so the shift cannot wrap negative;
 	// SQLite additionally clamps to its compile-time maximum.
