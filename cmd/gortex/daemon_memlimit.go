@@ -38,7 +38,7 @@ const (
 	// set. Below ~1 GiB a daemon with a resident graph would sit in
 	// near-constant GC, so the floor trades a little footprint for
 	// steady-state responsiveness.
-	standingMemLimitFloor = int64(1) << 30 // 1 GiB
+	standingMemLimitFloor = int64(512) << 20 // 512 MiB
 	// standingMemLimitCeil caps the default so a large workstation's
 	// quarter-RAM figure doesn't hand the daemon a tens-of-GiB budget it
 	// never needs — the point of the limit is to resist balloon growth,
@@ -193,6 +193,7 @@ func parseByteSize(s string) (int64, error) {
 // therefore keeps both cold and steady-state allocation inside the daemon's
 // configured envelope.
 func applyStandingMemoryLimit(logger *zap.Logger, cfgVal string) {
+	applyStandingGCPercent(logger)
 	d := resolveStandingMemoryLimit(
 		platform.HostPhysicalMemoryBytes(),
 		os.Getenv("GOMEMLIMIT"),
@@ -262,4 +263,26 @@ func releaseMemoryToOS(logger *zap.Logger, reason string) {
 	// stop-the-world GC on the warmup/janitor goroutine and guarantees that a
 	// new tool call or another background job postpones reclamation.
 	gortexmcp.ScheduleMemoryReleaseAfterBurst(logger, reason)
+}
+
+// defaultStandingGCPercent is the steady-state GC pace. Go's default of 100
+// lets garbage grow to the size of the live heap; 40 trades some CPU for a
+// lower resident peak. GOGC (runtime-honored) and GORTEX_DAEMON_GC_PERCENT
+// override it.
+const defaultStandingGCPercent = 40
+
+func applyStandingGCPercent(logger *zap.Logger) {
+	if os.Getenv("GOGC") != "" {
+		return
+	}
+	pct := defaultStandingGCPercent
+	if v := strings.TrimSpace(os.Getenv("GORTEX_DAEMON_GC_PERCENT")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			pct = n
+		}
+	}
+	debug.SetGCPercent(pct)
+	if logger != nil {
+		logger.Info("daemon: standing GC percent applied", zap.Int("percent", pct))
+	}
 }
