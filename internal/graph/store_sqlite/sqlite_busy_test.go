@@ -729,7 +729,7 @@ func assertSQLiteConnectionPragmas(t *testing.T, conn *sql.Conn, wantQueryOnly i
 	assert.Equal(t, "wal", journalMode)
 	assert.Equal(t, 1, synchronous) // SQLITE_SYNC_NORMAL
 	assert.Equal(t, 1, foreignKeys)
-	assert.Equal(t, -32768, cacheSize)
+	assert.Equal(t, -8192, cacheSize)
 	assert.Equal(t, 2, tempStore) // SQLITE_TEMP_STORE_MEMORY
 	assert.Equal(t, wantQueryOnly, queryOnly)
 }

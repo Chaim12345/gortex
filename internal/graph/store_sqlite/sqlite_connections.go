@@ -20,14 +20,14 @@ import (
 // to change it while other connections are active.
 var sqliteBusyPragma = fmt.Sprintf("_pragma=busy_timeout(%d)", sqliteBusyTimeoutMillis)
 
-const sqlitePerConnectionPragmasBase = "_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)"
+const sqlitePerConnectionPragmasBase = "_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=cache_size(-8192)&_pragma=temp_store(MEMORY)"
 
 // defaultSQLiteMmapBytes is the historical 256 MiB mmap window. On a 2.2GB
 // store the resolver's guard measured 41% of its CPU in pread syscalls —
 // every page touch beyond this window pays a syscall even when the OS cache
 // is warm — so the window is operator-tunable for measurement and large-
 // workspace deployments.
-const defaultSQLiteMmapBytes = 268435456
+const defaultSQLiteMmapBytes = 67108864
 
 // sqliteMmapBytes resolves the per-connection mmap window: GORTEX_SQLITE_MMAP_MB
 // overrides the 256 MiB default (0 disables mmap entirely — a legitimate
