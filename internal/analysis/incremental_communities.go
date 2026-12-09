@@ -105,8 +105,19 @@ func buildLeidenGraph(g graph.Store, pace *Pace) *leidenGraph {
 		}
 	}
 
-	type edgeKey struct{ a, b string }
-	weights := make(map[edgeKey]float64)
+	// Accumulate straight into the adjacency map. The old code first built a
+	// second map keyed by (from,to) pairs holding both directions, then
+	// copied it into this one: about three times the transient memory for
+	// the same adjacency.
+	neighbors := make(map[string]map[string]float64)
+	add := func(a, b string, w float64) {
+		m := neighbors[a]
+		if m == nil {
+			m = make(map[string]float64)
+			neighbors[a] = m
+		}
+		m[b] += w
+	}
 	// The fixed kind projection mirrors edgeWeight exactly. SQLite can serve it
 	// from edges_by_kind and never transfers unrelated domain edges or Meta.
 	for e := range graph.EdgesLightSeq(g, leidenEdgeKinds...) {
@@ -118,22 +129,16 @@ func buildLeidenGraph(g graph.Store, pace *Pace) *leidenGraph {
 		if w == 0 {
 			continue
 		}
-		weights[edgeKey{e.From, e.To}] += w
-		weights[edgeKey{e.To, e.From}] += w
-	}
-
-	neighbors := make(map[string]map[string]float64)
-	for k, w := range weights {
-		pace.Tick()
-		if neighbors[k.a] == nil {
-			neighbors[k.a] = make(map[string]float64)
-		}
-		neighbors[k.a][k.b] = w
+		add(e.From, e.To, w)
+		add(e.To, e.From, w)
 	}
 
 	var totalWeight float64
-	for _, w := range weights {
-		totalWeight += w
+	for _, m := range neighbors {
+		pace.Tick()
+		for _, w := range m {
+			totalWeight += w
+		}
 	}
 	totalWeight /= 2
 
