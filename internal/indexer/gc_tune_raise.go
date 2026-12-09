@@ -1,6 +1,11 @@
 package indexer
 
-import "sync/atomic"
+import (
+	"os"
+	"sync/atomic"
+
+	"github.com/zzet/gortex/internal/platform"
+)
 
 // Cold-index memory-limit raise.
 //
@@ -25,6 +30,18 @@ var coldIndexMemLimitRaise atomic.Bool
 // operator setting (false — never raise). Called once at daemon boot, before
 // warmup starts indexing.
 func SetColdIndexMemoryLimitRaise(allowed bool) {
+	// Small hosts (under 4 GiB) never raise: the burst would cross physical RAM
+	// before the collector paces. GORTEX_COLD_INDEX_RAISE=0 disables the raise
+	// everywhere; =1 forces the old behavior.
+	switch os.Getenv("GORTEX_COLD_INDEX_RAISE") {
+	case "0":
+		allowed = false
+	case "1":
+	default:
+		if hm := platform.HostPhysicalMemoryBytes(); hm > 0 && hm < 4<<30 {
+			allowed = false
+		}
+	}
 	coldIndexMemLimitRaise.Store(allowed)
 }
 
