@@ -34,7 +34,7 @@ const (
 	// defaultIndexGCPercent raises the GC percent window during a cold index
 	// so collection runs less often (fewer, larger cycles) than the runtime
 	// default of 100. Override via GORTEX_INDEX_GC_PERCENT.
-	defaultIndexGCPercent = 300
+	defaultIndexGCPercent = 40
 
 	// budgetDivisor halves the available-memory figure to derive the soft
 	// memory limit. Half leaves headroom for the off-heap working set the Go
